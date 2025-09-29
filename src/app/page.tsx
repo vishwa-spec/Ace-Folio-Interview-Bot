@@ -9,9 +9,11 @@ import { InterviewerDashboard } from "./components/interviewer-dashboard";
 import { WelcomeBackModal } from "./components/welcome-back-modal";
 
 function AppContent() {
-  const { candidates, currentCandidateId, activeTab } = useInterviewState();
+  const { candidates, currentCandidateId, activeTab: globalActiveTab } = useInterviewState();
   const dispatch = useInterviewDispatch();
   const [showWelcomeModal, setShowWelcomeModal] = useState(false);
+  // Local state for tabs to prevent hydration mismatch
+  const [localActiveTab, setLocalActiveTab] = useState<'interviewee' | 'interviewer'>('interviewee');
 
   useEffect(() => {
     // This effect should only run once on mount to check for an in-progress interview from a previous session.
@@ -23,8 +25,16 @@ function AppContent() {
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  useEffect(() => {
+    // Sync local tab state with global state after client-side hydration
+    setLocalActiveTab(globalActiveTab);
+  }, [globalActiveTab]);
+
+
   const handleTabChange = (value: string) => {
-    dispatch({ type: 'SET_ACTIVE_TAB', payload: value as 'interviewee' | 'interviewer' });
+    const newTab = value as 'interviewee' | 'interviewer';
+    setLocalActiveTab(newTab);
+    dispatch({ type: 'SET_ACTIVE_TAB', payload: newTab });
   };
   
   return (
@@ -32,7 +42,7 @@ function AppContent() {
       <Header />
       <main className="flex-grow">
         <div className="container mx-auto px-4 sm:px-6 lg:px-8 py-8">
-          <Tabs value={activeTab} onValueChange={handleTabChange} className="w-full">
+          <Tabs value={localActiveTab} onValueChange={handleTabChange} className="w-full">
             <TabsList className="grid w-full grid-cols-2 max-w-md mx-auto">
               <TabsTrigger value="interviewee">Interviewee</TabsTrigger>
               <TabsTrigger value="interviewer">Interviewer</TabsTrigger>
