@@ -14,6 +14,7 @@ import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { generateInterviewQuestions } from '@/ai/flows/generate-interview-questions';
 import { summarizeCandidatePerformance } from '@/ai/flows/summarize-candidate-performance';
+import { extractResumeInfo } from '@/ai/flows/extract-resume-info';
 import { Loader2, PartyPopper, Bot, FileUp, User, Send, Timer } from 'lucide-react';
 
 const formSchema = z.object({
@@ -31,6 +32,7 @@ export function IntervieweeView() {
 
   const [stage, setStage] = useState<'welcome' | 'info' | 'generating' | 'interview' | 'summarizing' | 'complete'>('welcome');
   const [error, setError] = useState<string | null>(null);
+  const [isExtracting, setIsExtracting] = useState(false);
 
   const form = useForm<UserInfoForm>({
     resolver: zodResolver(formSchema),
@@ -42,6 +44,12 @@ export function IntervieweeView() {
     if (candidate) {
       if (candidate.status === 'pending-info') {
         setStage('info');
+        // Set form values from candidate data, which might have been extracted from resume
+        form.reset({
+          name: candidate.name || '',
+          email: candidate.email || '',
+          phone: candidate.phone || '',
+        });
       } else if (candidate.status === 'interviewing' && candidate.questions.length === 0) {
         setStage('generating');
         fetchQuestions();
@@ -56,7 +64,7 @@ export function IntervieweeView() {
     } else {
       setStage('welcome');
     }
-  }, [candidate]);
+  }, [candidate, form]);
 
   const handleStart = () => {
     dispatch({ type: 'START_NEW_INTERVIEW' });
@@ -66,10 +74,42 @@ export function IntervieweeView() {
     fileInputRef.current?.click();
   }
 
-  const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+  const handleFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
-    if (file) {
-      dispatch({type: 'UPDATE_CANDIDATE_INFO', payload: { name: candidate?.name || '', email: candidate?.email || '', phone: candidate?.phone || '', resumeFilename: file.name }});
+    if (file && candidate) {
+      setIsExtracting(true);
+      setError(null);
+      dispatch({type: 'UPDATE_CANDIDATE_INFO', payload: { ...candidate, resumeFilename: file.name }});
+      
+      const reader = new FileReader();
+      reader.readAsDataURL(file);
+      reader.onload = async () => {
+        const resumeDataUri = reader.result as string;
+        try {
+          const { name, email, phone } = await extractResumeInfo({ resumeDataUri });
+          const updatedInfo = {
+            name: name || candidate.name,
+            email: email || candidate.email,
+            phone: phone || candidate.phone,
+            resumeFilename: file.name,
+          };
+          dispatch({ type: 'UPDATE_CANDIDATE_INFO', payload: updatedInfo });
+          form.reset(updatedInfo);
+
+          if (!name || !email || !phone) {
+            // If info is missing, stay on the info page for user to complete.
+          }
+
+        } catch (err) {
+          setError("Could not extract info from resume. Please fill it out manually.");
+        } finally {
+          setIsExtracting(false);
+        }
+      };
+      reader.onerror = () => {
+        setError("Could not read the resume file. Please try again.");
+        setIsExtracting(false);
+      }
     }
   }
 
@@ -140,18 +180,28 @@ export function IntervieweeView() {
         <Card className="w-full max-w-md shadow-2xl">
           <CardHeader>
             <CardTitle>Tell us about yourself</CardTitle>
-            <CardDescription>We'll use this for your interview report.</CardDescription>
+            <CardDescription>Start by uploading your resume, or fill out the form manually.</CardDescription>
           </CardHeader>
           <CardContent>
             {error && <Alert variant="destructive" className="mb-4"><AlertTitle>Error</AlertTitle><AlertDescription>{error}</AlertDescription></Alert>}
             <Form {...form}>
               <form onSubmit={form.handleSubmit(onInfoSubmit)} className="space-y-6">
                 <div className="space-y-4">
-                  <Button type="button" variant="outline" className="w-full" onClick={handleFileUploadClick}>
-                    <FileUp className="mr-2 h-4 w-4" /> Upload Resume (Optional)
+                  <Button type="button" variant="outline" className="w-full" onClick={handleFileUploadClick} disabled={isExtracting}>
+                    {isExtracting ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <FileUp className="mr-2 h-4 w-4" />}
+                    {isExtracting ? 'Analyzing Resume...' : 'Upload Resume'}
                   </Button>
-                  <Input type="file" ref={fileInputRef} className="hidden" accept=".pdf,.docx" onChange={handleFileChange} />
-                  {candidate.resumeFilename && <p className="text-sm text-muted-foreground text-center">Uploaded: {candidate.resumeFilename}</p>}
+                  <Input type="file" ref={fileInputRef} className="hidden" accept=".pdf,.docx,.txt" onChange={handleFileChange} disabled={isExtracting} />
+                  {candidate.resumeFilename && !isExtracting && <p className="text-sm text-muted-foreground text-center">Uploaded: {candidate.resumeFilename}</p>}
+
+                  <div className="relative">
+                    <div className="absolute inset-0 flex items-center">
+                        <span className="w-full border-t" />
+                    </div>
+                    <div className="relative flex justify-center text-xs uppercase">
+                        <span className="bg-card px-2 text-muted-foreground">Or fill manually</span>
+                    </div>
+                  </div>
 
                   <FormField control={form.control} name="name" render={({ field }) => (
                     <FormItem><FormLabel>Full Name</FormLabel><FormControl><Input placeholder="Jane Doe" {...field} /></FormControl><FormMessage /></FormItem>
@@ -163,7 +213,7 @@ export function IntervieweeView() {
                     <FormItem><FormLabel>Phone Number</FormLabel><FormControl><Input placeholder="(123) 456-7890" {...field} /></FormControl><FormMessage /></FormItem>
                   )} />
                 </div>
-                <Button type="submit" className="w-full">Proceed to Interview</Button>
+                <Button type="submit" className="w-full" disabled={isExtracting}>Proceed to Interview</Button>
               </form>
             </Form>
           </CardContent>
