@@ -15,7 +15,10 @@ import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { generateInterviewQuestions } from '@/ai/flows/generate-interview-questions';
 import { summarizeCandidatePerformance } from '@/ai/flows/summarize-candidate-performance';
 import { extractResumeInfo } from '@/ai/flows/extract-resume-info';
-import { Loader2, PartyPopper, Bot, FileUp, User, Send, Timer } from 'lucide-react';
+import { Loader2, PartyPopper, Bot, FileUp, User, Send, Timer, FileQuestion } from 'lucide-react';
+import { ScrollArea } from '@/components/ui/scroll-area';
+import { Separator } from '@/components/ui/separator';
+import { Badge } from '@/components/ui/badge';
 
 const formSchema = z.object({
   name: z.string().min(2, "Name must be at least 2 characters."),
@@ -244,19 +247,7 @@ export function IntervieweeView() {
   }
   
   if (stage === 'complete' && candidate) {
-    return (
-      <div className="flex items-center justify-center min-h-[70vh]">
-        <Card className="w-full max-w-md text-center shadow-2xl p-8">
-          <div className="flex flex-col items-center gap-4">
-            <PartyPopper className="h-16 w-16 text-primary" />
-            <h2 className="text-2xl font-bold">Interview Complete!</h2>
-            <p className="text-muted-foreground">Thank you for your time. Your results have been submitted.</p>
-            <p className="text-xl font-bold">Your Score: <span className="text-primary">{candidate.score}/100</span></p>
-            <Button className="w-full mt-4" onClick={() => dispatch({type: 'START_NEW_INTERVIEW'})}>Start a New Interview</Button>
-          </div>
-        </Card>
-      </div>
-    )
+    return <ResultsDisplay />;
   }
 
   return null;
@@ -339,4 +330,94 @@ function QuestionDisplay() {
             </Card>
         </div>
     )
+}
+
+function ResultsDisplay() {
+  const { candidates, currentCandidateId } = useInterviewState();
+  const dispatch = useInterviewDispatch();
+  const candidate = candidates.find(c => c.id === currentCandidateId);
+
+  if (!candidate) return null;
+
+  const getDifficultyBadge = (difficulty: 'easy' | 'medium' | 'hard') => {
+    switch (difficulty) {
+      case 'easy':
+        return <Badge variant="secondary" className="bg-green-100 text-green-800">Easy</Badge>;
+      case 'medium':
+        return <Badge variant="secondary" className="bg-yellow-100 text-yellow-800">Medium</Badge>;
+      case 'hard':
+        return <Badge variant="secondary" className="bg-red-100 text-red-800">Hard</Badge>;
+    }
+  };
+
+  const handleStartNew = () => {
+    dispatch({ type: 'RESET_CURRENT_INTERVIEW' });
+    dispatch({ type: 'START_NEW_INTERVIEW' });
+  };
+  
+  const handleViewAll = () => {
+    dispatch({ type: 'RESET_CURRENT_INTERVIEW' });
+    dispatch({ type: 'SET_ACTIVE_TAB', payload: 'interviewer' });
+  };
+
+
+  return (
+    <div className="py-8 max-w-4xl mx-auto">
+      <Card className="shadow-2xl animate-in fade-in-50 duration-500">
+        <CardHeader className="text-center">
+            <div className="mx-auto bg-primary/10 p-4 rounded-full w-24 h-24 flex items-center justify-center border-4 border-primary/20">
+                <PartyPopper className="h-12 w-12 text-primary" />
+            </div>
+          <CardTitle className="text-3xl mt-4">Interview Complete!</CardTitle>
+          <CardDescription>
+            Congratulations, {candidate.name}. Here is your performance summary.
+          </CardDescription>
+          <div className="flex items-center space-x-4 pt-4 justify-center">
+            <div className="text-2xl font-bold">Overall Score: <span className="text-primary">{candidate.score}/100</span></div>
+          </div>
+        </CardHeader>
+        <CardContent>
+        <ScrollArea className="h-[50vh] pr-6">
+          <div className="space-y-6">
+            <div>
+              <h3 className="text-lg font-semibold mb-2">AI Summary</h3>
+              <p className="text-muted-foreground bg-secondary/50 p-4 rounded-md">{candidate.summary || "No summary available."}</p>
+            </div>
+            <Separator />
+            <div>
+              <h3 className="text-lg font-semibold mb-4">Interview Transcript</h3>
+              <div className="space-y-6">
+                {candidate.answers.map((answer, index) => (
+                  <div key={index} className="space-y-3">
+                    <div className="flex justify-between items-center">
+                      <h4 className="font-semibold text-md">Question {index + 1}</h4>
+                      <div className="flex items-center gap-2">
+                        {getDifficultyBadge(answer.difficulty)}
+                        <span className="text-sm text-muted-foreground">
+                          {answer.timeTakenSeconds}s / {answer.maxResponseTime}s
+                        </span>
+                      </div>
+                    </div>
+                    <p className="text-muted-foreground pl-4 border-l-2">{answer.question}</p>
+                    <p className="bg-card p-4 rounded-md border">{answer.answer || "No answer provided."}</p>
+                  </div>
+                ))}
+                {candidate.answers.length === 0 && (
+                    <div className="text-center py-8 text-muted-foreground">
+                        <FileQuestion className="mx-auto h-12 w-12" />
+                        <p className="mt-2">No questions were answered.</p>
+                    </div>
+                )}
+              </div>
+            </div>
+          </div>
+        </ScrollArea>
+        </CardContent>
+        <CardFooter className="flex-col sm:flex-row gap-2">
+            <Button className="w-full sm:w-auto" onClick={handleStartNew}>Start New Interview</Button>
+            <Button className="w-full sm:w-auto" variant="secondary" onClick={handleViewAll}>View All Candidates</Button>
+        </CardFooter>
+      </Card>
+    </div>
+  );
 }

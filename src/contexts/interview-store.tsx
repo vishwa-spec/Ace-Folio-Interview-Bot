@@ -92,8 +92,6 @@ const reducer = (state: AppState, action: Action): AppState => {
         return {
             ...state,
             candidates: state.candidates.map(c => c.id === state.currentCandidateId ? updatedCandidate : c),
-            currentCandidateId: null,
-            activeTab: 'interviewer',
         };
     }
     case 'RESET_CURRENT_INTERVIEW': {
@@ -141,7 +139,13 @@ export function InterviewProvider({ children }: { children: ReactNode }) {
         }
         try {
             const item = window.localStorage.getItem('acefolio-store');
-            return item ? JSON.parse(item) : initial;
+            const storedState = item ? JSON.parse(item) : initial;
+            // This is a migration to handle a previous state shape.
+            const unfinishedInterview = storedState.candidates.find((c: Candidate) => c.id === storedState.currentCandidateId && (c.status === 'pending-info' || c.status === 'interviewing'));
+            if (unfinishedInterview && storedState.activeTab === 'interviewer') {
+                storedState.activeTab = 'interviewee';
+            }
+            return storedState;
         } catch (error) {
             console.error(error);
             return initial;
@@ -157,7 +161,7 @@ export function InterviewProvider({ children }: { children: ReactNode }) {
     return (
         <AppStateContext.Provider value={state}>
             <AppDispatchContext.Provider value={dispatch}>
-                {isClient ? children : null}
+                {children}
             </AppDispatchContext.Provider>
         </AppStateContext.Provider>
     );
