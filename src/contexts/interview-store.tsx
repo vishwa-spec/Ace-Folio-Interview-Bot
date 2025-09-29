@@ -1,7 +1,7 @@
 'use client';
 
 import React, { createContext, useContext, useReducer, useEffect, type ReactNode } from 'react';
-import type { AppState, Action, Candidate, InterviewQuestion } from '@/lib/types';
+import type { AppState, Action, Candidate } from '@/lib/types';
 import { v4 as uuidv4 } from 'uuid';
 
 const initialState: AppState = {
@@ -141,7 +141,7 @@ export function InterviewProvider({ children }: { children: ReactNode }) {
             const item = window.localStorage.getItem('acefolio-store');
             const storedState = item ? JSON.parse(item) : initial;
             // This is a migration to handle a previous state shape.
-            const unfinishedInterview = storedState.candidates.find((c: Candidate) => c.id === storedState.currentCandidateId && (c.status === 'pending-info' || c.status === 'interviewing'));
+            const unfinishedInterview = storedState.candidates.find((c: Candidate) => c.id === storedState.currentCandidateId && c.status !== 'completed');
             if (unfinishedInterview && storedState.activeTab === 'interviewer') {
                 storedState.activeTab = 'interviewee';
             }

@@ -90,17 +90,22 @@ export function IntervieweeView() {
         const resumeDataUri = reader.result as string;
         try {
           const { name, email, phone } = await extractResumeInfo({ resumeDataUri });
-          const updatedInfo = {
+          const updatedInfo: Partial<UserInfoForm> & { resumeFilename?: string } = {};
+
+          if (name) updatedInfo.name = name;
+          if (email) updatedInfo.email = email;
+          if (phone) updatedInfo.phone = phone;
+          if (file.name) updatedInfo.resumeFilename = file.name;
+          
+          dispatch({ type: 'UPDATE_CANDIDATE_INFO', payload: updatedInfo });
+          form.reset({
             name: name || candidate.name,
             email: email || candidate.email,
             phone: phone || candidate.phone,
-            resumeFilename: file.name,
-          };
-          dispatch({ type: 'UPDATE_CANDIDATE_INFO', payload: updatedInfo });
-          form.reset(updatedInfo);
+          });
 
-          if (!name || !email || !phone) {
-            // If info is missing, stay on the info page for user to complete.
+          if (name && email && phone) {
+             onInfoSubmit({name, email, phone});
           }
 
         } catch (err) {

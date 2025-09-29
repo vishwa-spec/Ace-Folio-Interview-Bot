@@ -13,11 +13,11 @@ function AppContent() {
   const dispatch = useInterviewDispatch();
   const [showWelcomeModal, setShowWelcomeModal] = useState(false);
   // Local state for tabs to prevent hydration mismatch
-  const [localActiveTab, setLocalActiveTab] = useState<'interviewee' | 'interviewer'>('interviewee');
+  const [localActiveTab, setLocalActiveTab] = useState<'interviewee' | 'interviewer'>(globalActiveTab);
 
   useEffect(() => {
     // This effect should only run once on mount to check for an in-progress interview from a previous session.
-    const unfinishedInterview = candidates.find(c => c.id === currentCandidateId && (c.status === 'pending-info' || c.status === 'interviewing'));
+    const unfinishedInterview = candidates.find(c => c.id === currentCandidateId && c.status !== 'completed');
 
     if (unfinishedInterview) {
       setShowWelcomeModal(true);
@@ -33,7 +33,7 @@ function AppContent() {
 
   const handleTabChange = (value: string) => {
     const newTab = value as 'interviewee' | 'interviewer';
-    setLocalActiveTab(newTab);
+    // setLocalActiveTab(newTab); // No longer needed, will be handled by useEffect
     dispatch({ type: 'SET_ACTIVE_TAB', payload: newTab });
   };
   

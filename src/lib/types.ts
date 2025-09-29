@@ -35,7 +35,7 @@ export interface AppState {
 
 export type Action =
   | { type: 'START_NEW_INTERVIEW' }
-  | { type: 'UPDATE_CANDIDATE_INFO'; payload: { name: string; email: string; phone: string; resumeFilename?: string; } }
+  | { type: 'UPDATE_CANDIDATE_INFO'; payload: Partial<Candidate> }
   | { type: 'SET_QUESTIONS'; payload: InterviewQuestion[] }
   | { type: 'SUBMIT_ANSWER'; payload: { answer: string; timeTakenSeconds: number } }
   | { type: 'SET_SUMMARY_AND_SCORE'; payload: { summary: string; score: number } }
