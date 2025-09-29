@@ -93,6 +93,7 @@ const reducer = (state: AppState, action: Action): AppState => {
             ...state,
             candidates: state.candidates.map(c => c.id === state.currentCandidateId ? updatedCandidate : c),
             currentCandidateId: null,
+            activeTab: 'interviewer',
         };
     }
     case 'RESET_CURRENT_INTERVIEW': {
@@ -135,7 +136,7 @@ export function InterviewProvider({ children }: { children: ReactNode }) {
     }, []);
     
     const [state, dispatch] = useReducer(reducer, initialState, (initial) => {
-        if (!isClient) {
+        if (typeof window === 'undefined') {
             return initial;
         }
         try {

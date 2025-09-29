@@ -14,13 +14,14 @@ function AppContent() {
   const [showWelcomeModal, setShowWelcomeModal] = useState(false);
 
   useEffect(() => {
-    const unfinishedInterview = candidates.find(
-      c => c.id === currentCandidateId && c.status === 'interviewing'
-    );
+    // This effect should only run once on mount to check for an in-progress interview from a previous session.
+    const unfinishedInterview = candidates.find(c => c.id === currentCandidateId && (c.status === 'pending-info' || c.status === 'interviewing'));
+
     if (unfinishedInterview) {
       setShowWelcomeModal(true);
     }
-  }, [candidates, currentCandidateId]);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   const handleTabChange = (value: string) => {
     dispatch({ type: 'SET_ACTIVE_TAB', payload: value as 'interviewee' | 'interviewer' });
