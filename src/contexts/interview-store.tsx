@@ -127,26 +127,12 @@ const reducer = (state: AppState, action: Action): AppState => {
 const AppStateContext = createContext<AppState>(initialState);
 const AppDispatchContext = createContext<React.Dispatch<Action>>(() => null);
 
+export function InterviewProvider({ children }: { children: ReactNode }) {
+    const [isClient, setIsClient] = React.useState(false);
 
-// This is a workaround to make uuid work in client components.
-const useV4 = () => {
-  const [id, setId] = React.useState('');
-  useEffect(() => {
-    try {
-        const { v4: uuidv4 } = require('uuid');
-        setId(uuidv4());
-    } catch (e) {
-        // A simple fallback
-        const random = () => Math.random().toString(36).substring(2);
-        setId(random() + random());
-    }
-  }, []);
-  return id;
-};
-
-// We need a wrapper to ensure uuid is available on the client.
-const ClientOnlyStateProvider = ({ children }: { children: ReactNode }) => {
-    const isClient = typeof window !== 'undefined';
+    useEffect(() => {
+        setIsClient(true);
+    }, []);
     
     const [state, dispatch] = useReducer(reducer, initialState, (initial) => {
         if (!isClient) {
@@ -167,21 +153,13 @@ const ClientOnlyStateProvider = ({ children }: { children: ReactNode }) => {
         }
     }, [state, isClient]);
 
-    if (!isClient) {
-        return null; // Or a loading spinner
-    }
-
     return (
         <AppStateContext.Provider value={state}>
             <AppDispatchContext.Provider value={dispatch}>
-                {children}
+                {isClient ? children : null}
             </AppDispatchContext.Provider>
         </AppStateContext.Provider>
     );
-};
-
-export function InterviewProvider({ children }: { children: ReactNode }) {
-    return <ClientOnlyStateProvider>{children}</ClientOnlyStateProvider>
 }
 
 export const useInterviewState = () => useContext(AppStateContext);
